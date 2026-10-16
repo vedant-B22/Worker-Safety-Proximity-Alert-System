@@ -1,5 +1,11 @@
 # Worker Safety Proximity Alert System — Demo Sandbox (Phase 1)
 
+[![Live Demo](https://img.shields.io/badge/Live_Deployment-Vercel-success?style=for-the-badge&logo=vercel)](https://worker-safety-proximity-alert-syste.vercel.app)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?style=for-the-badge&logo=github)](https://github.com/vedant-B22/Worker-Safety-Proximity-Alert-System)
+
+🌐 **Live URL**: [https://worker-safety-proximity-alert-syste.vercel.app](https://worker-safety-proximity-alert-syste.vercel.app)  
+📦 **GitHub Repository**: [https://github.com/vedant-B22/Worker-Safety-Proximity-Alert-System](https://github.com/vedant-B22/Worker-Safety-Proximity-Alert-System)
+
 A companion web application and hardware simulator for a **B.Tech Mechatronics Mini-Project**: an embedded proximity detection and worker safety alerting system built around an **Arduino Uno**, **HC-SR04 Ultrasonic Distance Sensor**, and a **16×2 HD44780 LCD display**.
 
 This application acts as a self-contained **software sandbox** that faithfully replicates the timing, acoustics, jitter, and display behavior of the physical hardware without requiring an Arduino connected. It is engineered with a modular source architecture so that a physical **USB Serial / Web Serial** hardware stream can be plugged in during Phase 2 with zero changes to the dashboard.
