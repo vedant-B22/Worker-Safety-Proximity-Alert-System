@@ -18,6 +18,10 @@ interface HeaderProps {
   onOpenSettings: () => void;
   onOpenHardware: () => void;
   unit: MeasurementUnit;
+  sourceMode: 'simulator' | 'serial';
+  isConnectingSerial: boolean;
+  onConnectArduino: () => void;
+  onDisconnectArduino: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,6 +30,10 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSound,
   onOpenSettings,
   onOpenHardware,
+  sourceMode,
+  isConnectingSerial,
+  onConnectArduino,
+  onDisconnectArduino,
 }) => {
   const getZoneBadge = () => {
     switch (currentZone) {
@@ -74,10 +82,17 @@ export const Header: React.FC<HeaderProps> = ({
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-white font-mono uppercase">
                 Worker Proximity Alert System
               </h1>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/40 text-[10px] font-mono font-semibold text-cyan-400 tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-                SANDBOX MODE
-              </div>
+              {sourceMode === 'serial' ? (
+                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/50 text-[10px] font-mono font-semibold text-emerald-400 tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  LIVE ARDUINO (USB)
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/40 text-[10px] font-mono font-semibold text-cyan-400 tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                  SANDBOX MODE
+                </div>
+              )}
             </div>
             <p className="text-xs text-zinc-400 hidden sm:block">
               HC-SR04 Ultrasonic Telemetry &amp; Microcontroller Proximity Guardian
@@ -89,21 +104,27 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center flex-wrap gap-2.5">
           {getZoneBadge()}
 
-          {/* Connect Arduino Button (Phase 2 preview) */}
-          <div className="relative group">
+          {/* Connect / Disconnect Arduino (Web Serial) */}
+          {sourceMode === 'serial' ? (
             <button
-              disabled
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 border border-zinc-700/60 text-zinc-500 cursor-not-allowed select-none opacity-80"
-              title="Phase 2 Feature: Web Serial connection to physical Arduino Uno"
+              onClick={onDisconnectArduino}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-950/80 hover:bg-red-950/80 border border-emerald-500/50 hover:border-red-500/60 text-emerald-300 hover:text-red-300 transition-colors"
+              title="Disconnect Arduino Uno USB Serial and return to Sandbox Mode"
             >
-              <Cpu className="w-3.5 h-3.5 text-zinc-600" />
-              <span>Connect Arduino</span>
-              <span className="text-[9px] uppercase px-1 rounded bg-zinc-800 text-zinc-400">Phase 2</span>
+              <Cpu className="w-3.5 h-3.5" />
+              <span>Disconnect USB</span>
             </button>
-            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block w-48 p-2 rounded bg-zinc-900 text-[11px] text-zinc-300 border border-zinc-700 shadow-xl z-50 text-center pointer-events-none">
-              Hardware Serial API bridge connects directly to Arduino Uno in Phase 2
-            </div>
-          </div>
+          ) : (
+            <button
+              onClick={onConnectArduino}
+              disabled={isConnectingSerial}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cyan-950/70 hover:bg-cyan-900/80 border border-cyan-500/50 text-cyan-300 hover:text-white transition-colors disabled:opacity-60 disabled:cursor-wait"
+              title="Connect physical Arduino Uno over USB using Web Serial API (Chrome / Edge)"
+            >
+              <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{isConnectingSerial ? 'Connecting...' : 'Connect Arduino'}</span>
+            </button>
+          )}
 
           {/* Sound Toggle */}
           <button

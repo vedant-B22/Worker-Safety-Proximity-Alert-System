@@ -11,6 +11,7 @@ import {
   ZoneStats,
 } from '@/types/proximity';
 import { SimulatorSource } from '@/lib/sources/SimulatorSource';
+import { SerialSource } from '@/lib/sources/SerialSourceStub';
 import { classifyDistance, DEFAULT_THRESHOLDS } from '@/lib/distanceClassifier';
 
 const STORAGE_KEY_EVENTS = 'worker_proximity_events_v1';
@@ -28,6 +29,12 @@ const DEFAULT_SETTINGS: SystemSettings = {
 
 export function useProximitySystem() {
   const simulatorRef = useRef<SimulatorSource | null>(null);
+  const serialSourceRef = useRef<SerialSource | null>(null);
+
+  // Source mode: Phase 1 Simulator vs Phase 2 Physical Arduino USB Serial
+  const [sourceMode, setSourceMode] = useState<'simulator' | 'serial'>('simulator');
+  const [isConnectingSerial, setIsConnectingSerial] = useState<boolean>(false);
+  const [serialError, setSerialError] = useState<string | null>(null);
 
   // Settings state (hydrated in useEffect)
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
@@ -121,16 +128,14 @@ export function useProximitySystem() {
     }
   }, [eventLog]);
 
-  // Initialize simulator
-  useEffect(() => {
-    const sim = new SimulatorSource();
-    sim.setMode(mode);
-    sim.setManualDistance(manualDistance);
-    simulatorRef.current = sim;
-
-    const unsubscribe = sim.onReading((reading) => {
+  // Shared reading pipeline for both SimulatorSource and SerialSource
+  const processReading = useCallback(
+    (reading: DistanceReading) => {
       const now = reading.timestamp;
-      const deltaMs = prevReadingTimeRef.current === 0 ? 150 : Math.min(500, Math.max(50, now - prevReadingTimeRef.current));
+      const deltaMs =
+        prevReadingTimeRef.current === 0
+          ? 150
+          : Math.min(500, Math.max(50, now - prevReadingTimeRef.current));
       prevReadingTimeRef.current = now;
 
       // Handle smoothing
@@ -243,15 +248,84 @@ export function useProximitySystem() {
           },
         ];
       });
-    });
+    },
+    [settings.smoothingEnabled, settings.smoothingWindow, settings.thresholds]
+  );
 
+  // Initialize simulator when in sandbox mode
+  useEffect(() => {
+    if (sourceMode !== 'simulator') return;
+
+    const sim = new SimulatorSource();
+    sim.setMode(mode);
+    sim.setManualDistance(manualDistance);
+    simulatorRef.current = sim;
+
+    const unsubscribe = sim.onReading(processReading);
     sim.start();
 
     return () => {
       unsubscribe();
       sim.stop();
     };
-  }, [mode, manualDistance, settings.smoothingEnabled, settings.smoothingWindow, settings.thresholds]);
+  }, [sourceMode, mode, manualDistance, processReading]);
+
+  // Keep SerialSource reading subscription bound to latest processReading
+  useEffect(() => {
+    const serial = serialSourceRef.current;
+    if (!serial || sourceMode !== 'serial') return;
+    const unsubscribe = serial.onReading(processReading);
+    return () => {
+      unsubscribe();
+    };
+  }, [sourceMode, processReading]);
+
+  const connectArduino = useCallback(async () => {
+    setSerialError(null);
+    setIsConnectingSerial(true);
+    try {
+      const serial = serialSourceRef.current ?? new SerialSource();
+      serialSourceRef.current = serial;
+
+      const unsubDisconnect = serial.onDisconnect((reason) => {
+        setSourceMode('simulator');
+        setIsPlaying(true);
+        if (reason) {
+          setSerialError(reason);
+        }
+        unsubDisconnect();
+      });
+
+      await serial.connect(9600);
+      smoothingBufferRef.current = [];
+      prevReadingTimeRef.current = 0;
+      setIsFaultState(false);
+      setSourceMode('serial');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to connect to Arduino.';
+      // Don't show error banner if user simply closed the browser port picker
+      if (!msg.toLowerCase().includes('no port selected')) {
+        setSerialError(msg);
+      }
+    } finally {
+      setIsConnectingSerial(false);
+    }
+  }, []);
+
+  const disconnectArduino = useCallback(async () => {
+    if (serialSourceRef.current) {
+      await serialSourceRef.current.disconnect();
+    }
+    smoothingBufferRef.current = [];
+    prevReadingTimeRef.current = 0;
+    setSerialError(null);
+    setSourceMode('simulator');
+    setIsPlaying(true);
+  }, []);
+
+  const clearSerialError = useCallback(() => {
+    setSerialError(null);
+  }, []);
 
   // Handler functions
   const setMode = useCallback((newMode: SimulatorMode) => {
@@ -355,6 +429,12 @@ export function useProximitySystem() {
   return {
     settings,
     updateSettings,
+    sourceMode,
+    isConnectingSerial,
+    serialError,
+    clearSerialError,
+    connectArduino,
+    disconnectArduino,
     mode,
     setMode,
     manualDistance,
